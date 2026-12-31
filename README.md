@@ -1,4 +1,4 @@
-# pqc-keymash
+# Chomp
 
 ### A Public Service Announcement for the Furry Community
 
