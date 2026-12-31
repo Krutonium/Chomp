@@ -9,7 +9,6 @@
 #include <ctype.h>
 #include <unistd.h>
 
-#define KEM_NAME "ML-KEM-768"
 #define NONCE_LEN 12
 #define TAG_LEN 16
 #define HEADER_LEN 8 /* "PQC1" + 4-byte KEM length */
@@ -78,18 +77,21 @@ static uint32_t read_u32_be(const unsigned char *p)
 }
 
 static void print_safe(const unsigned char *s, size_t len)
-  {
-      for (size_t i = 0; i < len; i++) {
-          unsigned char c = s[i];
-          if (c == 0xC2 && i + 1 < len && s[i + 1] >= 0x80 && s[i + 1] <= 0x9F) {
-              printf("\\u%04X", (unsigned)s[++i]);
-          } else if ((c < 0x20 && c != '\n' && c != '\t') || c == 0x7F) {
-              printf("\\x%02X", (unsigned)c);
-          } else {
-              putchar(c);
-          }
-      }
-  }
+{
+    for (size_t i = 0; i < len; i++) {
+        unsigned char c = s[i];
+
+        if (c == 0xC2 && i + 1 < len && s[i + 1] >= 0x80 && s[i + 1] <= 0x9F) {
+            /* UTF-8 encoded C1 control character (U+0080..U+009F). */
+            printf("\\u%04X", (unsigned)s[++i]);
+        } else if ((c < 0x20 && c != '\n' && c != '\t') || c == 0x7F || (c >= 0x80 && c <= 0x9F)) {
+            /* ASCII control chars, DEL, and raw 8-bit C1 control bytes. */
+            printf("\\x%02X", (unsigned)c);
+        } else {
+            putchar(c);
+        }
+    }
+}
 
 int main(int argc, char **argv)
 {
@@ -206,11 +208,12 @@ int main(int argc, char **argv)
     plaintext[plaintext_len] = '\0';
 
     if (isatty(STDOUT_FILENO)) {
-      print_safe(plaintext, (size_t)plaintext_len);
-      putchar('\n');
-  } else {
-      fwrite(plaintext, 1, (size_t)plaintext_len, stdout);
-  }
+        print_safe(plaintext, (size_t)plaintext_len);
+        putchar('\n');
+    } else {
+        fwrite(plaintext, 1, (size_t)plaintext_len, stdout);
+        putchar('\n');
+    }
 
     EVP_CIPHER_CTX_free(cctx);
     OPENSSL_free(plaintext);
